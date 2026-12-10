@@ -10,7 +10,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519, padding, rsa
 
 
 def use_demo():
-    value = os.getenv("USE_DEMO", "true").strip().lower()
+    value = os.getenv("USE_DEMO", "false").strip().lower()
     if value in ("true", "1", "yes"):
         return True
     if value in ("false", "0", "no"):

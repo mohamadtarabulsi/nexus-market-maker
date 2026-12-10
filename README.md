@@ -13,14 +13,14 @@ python -m pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Create a [Kalshi Demo](https://demo.kalshi.co/) key. Set `KALSHI_API_KEY_ID` and `KALSHI_PRIVATE_KEY_PATH` in your local `.env`. Both Ed25519 and RSA are supported. You can also use `KALSHI_PRIVATE_KEY_B64` in place of the PEM path.
+Create an API key in your regular [Kalshi account](https://kalshi.com/account/profile). Set `KALSHI_API_KEY_ID` and `KALSHI_PRIVATE_KEY_PATH` in your local `.env`. Both Ed25519 and RSA are supported. You can also use `KALSHI_PRIVATE_KEY_B64` in place of the PEM path.
 
 ```sh
 python maker_bot.py --dry-run
 python maker_bot.py
 ```
 
-Start in dry-run to check data and simulated fills. The normal mode submits orders to the configured environment. Demo is the default. To enable real-money orders, use production credentials and set `USE_DEMO=false` and `KALSHI_ENABLE_LIVE_TRADING=true`.
+Start in dry-run to check data and simulated fills. Set `KALSHI_ENABLE_LIVE_TRADING=true` before running the second command to submit orders with real money. To use the optional demo environment, set `USE_DEMO=true` and supply a separate demo key.
 
 The original thresholds and sizing rules live in `maker_bot.py` and `risk.py`. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` for alerts and controls, including `/status`, `/config`, `/health`, `/mode`, `/setsize`, and `/kill`. Use a distinct `KALSHI_ORDER_PREFIX` per runner so cleanup only cancels its orders. Use a dedicated account or subaccount to keep position recovery and sizing separate from other strategies.
 
