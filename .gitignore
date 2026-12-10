@@ -2,6 +2,8 @@
 .env
 *.pem
 *.key
+*.p8
+kalshi-key*.txt
 
 # Python
 __pycache__/
