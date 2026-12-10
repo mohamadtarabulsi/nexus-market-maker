@@ -5,3 +5,8 @@ __pycache__/
 *.key
 *.pem
 *.sqlite3*
+
+# Keep downloaded credentials and runtime files out of git.
+private/
+*.p8
+kalshi-key*.txt
