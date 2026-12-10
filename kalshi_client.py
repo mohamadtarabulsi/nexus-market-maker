@@ -121,6 +121,7 @@ class KalshiClient:
     _RETRYABLE_STATUSES = frozenset({429, 500, 501, 502, 503, 504})
     _MAX_RETRIES = 3
     _RETRY_BACKOFFS = (1, 2, 4)  # seconds
+    _PAUSE_ALERT_TIMEOUT = 10  # seconds
 
     def __init__(self):
         self.demo = use_demo()
@@ -132,6 +133,8 @@ class KalshiClient:
             raise ValueError("KALSHI_ORDER_PREFIX must be 1–20 letters, digits, underscores or hyphens.")
         self._order_tickers: dict[str, str] = {}
         self._orders_paused = False
+        # Optional async callback(message) awaited once when order placement pauses.
+        self.on_orders_paused = None
 
         # Lazy session
         self._session: aiohttp.ClientSession | None = None
@@ -157,6 +160,10 @@ class KalshiClient:
         if self._session and not self._session.closed:
             await self._session.close()
         self._session = None
+
+    @property
+    def orders_paused(self) -> bool:
+        return self._orders_paused
 
     # ------------------------------------------------------------------
     # Request signing
@@ -191,6 +198,8 @@ class KalshiClient:
 
         last_status = None
         last_body = ""
+        # POST writes only retry 429; cancels also retry server and network errors, like reads.
+        retry_errors = not is_write or method == "DELETE"
 
         for attempt in range(self._MAX_RETRIES + 1):
             headers = {
@@ -217,7 +226,7 @@ class KalshiClient:
                     last_status = resp.status
                     last_body = await resp.text()
 
-                    retryable = resp.status == 429 if is_write else resp.status in self._RETRYABLE_STATUSES
+                    retryable = resp.status in self._RETRYABLE_STATUSES if retry_errors else resp.status == 429
                     if retryable and attempt < self._MAX_RETRIES:
                         backoff = self._RETRY_BACKOFFS[attempt]
                         logger.warning(
@@ -231,7 +240,7 @@ class KalshiClient:
                     raise KalshiAPIError(resp.status, last_body, method, path)
 
             except (aiohttp.ClientError, asyncio.TimeoutError) as e:
-                if not is_write and attempt < self._MAX_RETRIES:
+                if retry_errors and attempt < self._MAX_RETRIES:
                     backoff = self._RETRY_BACKOFFS[attempt]
                     logger.warning(
                         "kalshi: %s %s network error %s, retry %d/%d in %ds",
@@ -448,11 +457,24 @@ class KalshiClient:
                 normalized[f"{cost_type}_fees_dollars"] = str(rate * filled)
             return normalized
         except KalshiAPIError as exc:
-            if 400 <= exc.status_code < 500 and exc.status_code not in (408, 409):
+            # A 4xx other than 408 is a definite rejection; anything else leaves the outcome unknown.
+            if 400 <= exc.status_code < 500 and exc.status_code != 408:
                 raise
         except (KeyError, TypeError, ValueError, ArithmeticError):
             pass
+        already_paused = self._orders_paused
         self._orders_paused = True
+        if not already_paused and self.on_orders_paused is not None:
+            try:
+                await asyncio.wait_for(
+                    self.on_orders_paused(
+                        f"Kalshi could not confirm order {order_ref}, so new orders are paused. "
+                        "Check open orders and positions on Kalshi, then restart the bot."
+                    ),
+                    timeout=self._PAUSE_ALERT_TIMEOUT,
+                )
+            except Exception:
+                logger.exception("Order pause alert failed")
         raise RuntimeError(
             f"Could not confirm order {order_ref}. Order placement paused. Check Kalshi before restarting."
         )

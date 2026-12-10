@@ -447,6 +447,7 @@ class MakerBot:
         from price_feed import PriceFeed
 
         self.kalshi = KalshiClient()
+        self.kalshi.on_orders_paused = self._on_orders_paused
         self.kalshi_ws = KalshiWS()
         self.price_feed = PriceFeed()
         self.risk = None
@@ -1880,6 +1881,13 @@ class MakerBot:
     # ------------------------------------------------------------------
     # Telegram command registration
     # ------------------------------------------------------------------
+
+    async def _on_orders_paused(self, message):
+        """Alert the operator when the Kalshi client pauses order placement."""
+        if self.telegram:
+            await self.telegram.send(message, level="CRITICAL")
+        else:
+            logger.error(message)
 
     async def _register_telegram_commands(self):
         """Register Telegram command handlers for this bot."""
