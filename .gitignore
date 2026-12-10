@@ -1,12 +1,44 @@
-.venv/
-__pycache__/
+# Env
 .env
-.env.*
-*.key
 *.pem
-*.sqlite3*
+*.key
 
-# Keep downloaded credentials and runtime files out of git.
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Bot data
+*.log
+*.db
+maker_stats.json
+bot_stats.json
+
+# OS
+.DS_Store
+
+.venv/
+.env.*
+!.env.example
+*.pem
+*.key
+*.sqlite*
+*.log
+*.db-*
+maker_stats.json
+bot_stats.json
+forecast_*.json
+analysis/
+models/
+
+*.jsonl
+*.pkl
+*.joblib
+*.log
+*.sqlite3*
+*.db*
+.envrc
 private/
-*.p8
-kalshi-key*.txt
+corpus/
+logs/

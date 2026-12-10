@@ -1,42 +1,31 @@
 # Nexus Market Maker
 
-Post two-sided limit quotes on a Kalshi event market at prices and sizes you choose. Nexus moves quotes outward when needed to avoid crossing the book. Quotes are post-only and expire on the exchange. The bot attempts to cancel remaining orders between cycles and stops when it detects a fill or cannot confirm cancellation.
+Nexus runs an automated maker strategy on Kalshi's 15-minute Bitcoin contracts. It uses a multi-exchange BTC price feed, hybrid volatility scaling, expiry tiers, and trend filters to select an outcome and place post-only orders. The bot monitors fills and market movement, reprices resting orders, supports its taker fallback, and tracks positions through settlement.
 
-## Install
+## Install and connect
 
-Use Python 3.11 or newer.
+Use Python 3.11 or newer from the repository directory.
 
 ```sh
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+cp .env.example .env
 ```
 
-## Preview and quote
-
-Choose an open market in [Kalshi Demo](https://demo.kalshi.co/). Preview requires no credentials.
+Create a [Kalshi Demo](https://demo.kalshi.co/) key. Set `KALSHI_API_KEY_ID` and `KALSHI_PRIVATE_KEY_PATH` in your local `.env`. Both Ed25519 and RSA are supported. You can also use `KALSHI_PRIVATE_KEY_B64` in place of the PEM path.
 
 ```sh
-python maker.py --ticker YOUR_DEMO_TICKER --bid-cents 40 --ask-cents 60 --contracts 1
+python maker_bot.py --dry-run
+python maker_bot.py
 ```
 
-To quote on your own demo account, generate an API key and store its downloaded private key outside the repository.
+Start in dry-run to check data and simulated fills. The normal mode submits orders to the configured environment. Demo is the default. To enable real-money orders, use production credentials and set `USE_DEMO=false` and `KALSHI_ENABLE_LIVE_TRADING=true`.
 
-```sh
-export KALSHI_API_KEY_ID='your-demo-key-id'
-export KALSHI_PRIVATE_KEY_PATH="$HOME/.config/kalshi/demo.pem"
-python maker.py --ticker YOUR_DEMO_TICKER --bid-cents 40 --ask-cents 60 --contracts 1 \
-  --quote-seconds 15 --cycles 3 --execute
-```
+The original thresholds and sizing rules live in `maker_bot.py` and `risk.py`. Add `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` for alerts and controls, including `/status`, `/config`, `/health`, `/mode`, `/setsize`, and `/kill`. Use a distinct `KALSHI_ORDER_PREFIX` per runner so cleanup only cancels its orders. Use a dedicated account or subaccount to keep position recovery and sizing separate from other strategies.
 
-Both prices are expressed on the YES book. The bid buys YES. The ask is equivalent to buying NO at one dollar minus the quoted YES ask. Quotes use whole cents. The example prices are illustrative.
+`price_feed.py` tracks BTC across Coinbase, Kraken, Bitstamp, and Gemini. The REST and WebSocket clients handle exchange data and execution. Trade statistics and operator state are generated locally. A sample systemd unit is in `deploy/`.
 
-For production, use your own production credentials and a production ticker, then include both `--live` and `--execute`. The displayed maximum gross premium covers both orders in one cycle before fees and excludes positions and orders from other runs. An interruption or unconfirmed API response can leave an order active until the exchange-side expiration printed at entry. Check the orders and positions in Kalshi before restarting an interrupted run.
-
-## Offline simulation
-
-Run `python paper_maker.py` to replay a fictional resting order, partial fills, and cancellation without an account.
-
-[Kalshi API keys](https://docs.kalshi.com/getting_started/api_keys) · [Order API](https://docs.kalshi.com/api-reference/orders/create-order-v2) · [Cancel API](https://docs.kalshi.com/api-reference/orders/cancel-order-v2)
+[Kalshi API key setup](https://docs.kalshi.com/getting_started/api_keys) · [Kalshi demo setup](https://docs.kalshi.com/getting_started/demo_env)
 
 MIT licensed.

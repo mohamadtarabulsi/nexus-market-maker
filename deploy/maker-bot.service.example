@@ -1,0 +1,29 @@
+[Unit]
+Description=nexus-market-maker service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tradingbot
+WorkingDirectory=/srv/nexus-market-maker
+EnvironmentFile=/srv/nexus-market-maker/.env
+ExecStart=/srv/nexus-market-maker/.venv/bin/python3 /srv/nexus-market-maker/maker_bot.py
+NoNewPrivileges=true
+UMask=0077
+Restart=on-failure
+RestartSec=30
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=maker-bot
+
+# Graceful shutdown — send SIGTERM, wait 30s for cleanup
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
